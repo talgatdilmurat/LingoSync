@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: lingosync
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: "/"
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production

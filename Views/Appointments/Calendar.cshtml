@@ -1,0 +1,123 @@
+@model LingoSync.Models.ViewModels.CalendarViewModel
+@using LingoSync.Models
+@{
+    ViewData["Title"] = "Calendar";
+    var today = DateTime.Today;
+    var firstDay = new DateTime(Model.Year, Model.Month, 1);
+    var daysInMonth = DateTime.DaysInMonth(Model.Year, Model.Month);
+    var startDow = (int)firstDay.DayOfWeek; // 0=Sun
+    var prevMonth = firstDay.AddMonths(-1);
+    var nextMonth = firstDay.AddMonths(1);
+
+    var apptsByDay = Model.Appointments
+        .GroupBy(a => a.StartTime.ToLocalTime().Day)
+        .ToDictionary(g => g.Key, g => g.ToList());
+
+    string StatusBadge(AppointmentStatus s) => s switch {
+        AppointmentStatus.Confirmed  => "bg-success",
+        AppointmentStatus.Pending    => "bg-warning text-dark",
+        AppointmentStatus.Completed  => "bg-secondary",
+        AppointmentStatus.Cancelled  => "bg-danger",
+        AppointmentStatus.InProgress => "bg-primary",
+        _                            => "bg-light text-dark"
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Scheduling Calendar</h1>
+    <a asp-action="Create" class="btn btn-primary">+ New Appointment</a>
+</div>
+
+<!-- Month Navigation -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-2">
+        <div class="d-flex justify-content-between align-items-center">
+            <a asp-action="Calendar" asp-route-year="@prevMonth.Year" asp-route-month="@prevMonth.Month"
+               class="btn btn-outline-secondary btn-sm">&laquo; @prevMonth.ToString("MMM yyyy")</a>
+            <h2 class="h5 mb-0 fw-bold">@Model.MonthName</h2>
+            <a asp-action="Calendar" asp-route-year="@nextMonth.Year" asp-route-month="@nextMonth.Month"
+               class="btn btn-outline-secondary btn-sm">@nextMonth.ToString("MMM yyyy") &raquo;</a>
+        </div>
+    </div>
+</div>
+
+<!-- Calendar Grid -->
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-bordered mb-0 calendar-table">
+            <thead class="table-dark">
+                <tr>
+                    @foreach (var day in new[] { "Sun","Mon","Tue","Wed","Thu","Fri","Sat" })
+                    {
+                        <th class="text-center py-2">@day</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int cell = 0;
+                    int dayNum = 1;
+                }
+                <tr>
+                    @* leading blank cells *@
+                    @for (int b = 0; b < startDow; b++)
+                    {
+                        <td class="bg-light"></td>
+                        cell++;
+                    }
+
+                    @while (dayNum <= daysInMonth)
+                    {
+                        bool isToday = (dayNum == today.Day && Model.Month == today.Month && Model.Year == today.Year);
+                        <td class="align-top p-1 @(isToday ? "table-info" : "")" style="min-height:100px; width:14.28%">
+                            <div class="fw-bold mb-1 @(isToday ? "text-primary" : "text-muted") small">@dayNum</div>
+                            @if (apptsByDay.TryGetValue(dayNum, out var dayAppts))
+                            {
+                                @foreach (var a in dayAppts.Take(3))
+                                {
+                                    <a asp-action="Details" asp-route-id="@a.Id"
+                                       class="badge @StatusBadge(a.Status) d-block text-truncate mb-1 text-decoration-none"
+                                       title="@a.Title — @a.ClientName (@a.StartTime.ToLocalTime().ToString("h:mm tt"))">
+                                        @a.StartTime.ToLocalTime().ToString("h:mm") @a.Title
+                                    </a>
+                                }
+                                @if (dayAppts.Count > 3)
+                                {
+                                    <span class="badge bg-light text-dark">+@(dayAppts.Count - 3) more</span>
+                                }
+                            }
+                        </td>
+                        cell++;
+                        dayNum++;
+
+                        if (cell % 7 == 0 && dayNum <= daysInMonth)
+                        {
+                            @:</tr><tr>
+                        }
+                    }
+
+                    @* trailing blank cells *@
+                    @while (cell % 7 != 0)
+                    {
+                        <td class="bg-light"></td>
+                        cell++;
+                    }
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Legend -->
+<div class="d-flex gap-3 flex-wrap mt-3">
+    <span class="badge bg-warning text-dark">Pending</span>
+    <span class="badge bg-success">Confirmed</span>
+    <span class="badge bg-primary">In Progress</span>
+    <span class="badge bg-secondary">Completed</span>
+    <span class="badge bg-danger">Cancelled</span>
+</div>
+
+<style>
+    .calendar-table td { min-height: 90px; vertical-align: top; }
+    .calendar-table .badge { font-size: 0.7rem; max-width: 100%; overflow: hidden; }
+</style>

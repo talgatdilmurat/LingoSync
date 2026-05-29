@@ -1,0 +1,161 @@
+@model LingoSync.Models.ViewModels.DashboardViewModel
+@using LingoSync.Models
+@{
+    ViewData["Title"] = "Dashboard";
+
+    string Badge(AppointmentStatus s) => s switch {
+        AppointmentStatus.Pending     => "bg-warning text-dark",
+        AppointmentStatus.Confirmed   => "bg-primary",
+        AppointmentStatus.InProgress  => "bg-info text-dark",
+        AppointmentStatus.Completed   => "bg-success",
+        AppointmentStatus.Cancelled   => "bg-danger",
+        _ => "bg-secondary"
+    };
+}
+
+<style>
+    .hero-panel {
+        background: linear-gradient(135deg, #0d2440 0%, #1e4070 100%);
+        color: #f8f5ed; border-radius: 12px;
+        padding: 1.75rem 2rem;
+    }
+    .hero-panel h2 { color: #fff; font-weight: 800; letter-spacing: -.5px; margin-bottom: .35rem; }
+    .hero-panel .subline { color: #c5d4ea; font-size: .95rem; }
+    .hero-stats { display:flex; gap:2.5rem; flex-wrap:wrap; margin-top:1.25rem; }
+    .hero-stats .item .num { font-size: 2rem; font-weight: 800; line-height:1; color:#fff; }
+    .hero-stats .item .lbl { font-size: .75rem; letter-spacing:.08em; text-transform:uppercase; color:#9eb5d8; margin-top:.25rem; }
+    .stat-mini { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:.85rem 1rem; }
+    .stat-mini .num { font-size: 1.35rem; font-weight: 800; line-height:1; }
+    .stat-mini .lbl { font-size: .7rem; color:#6b7280; letter-spacing:.05em; text-transform:uppercase; margin-top:.25rem; }
+    .pill-row { display:flex; gap:.4rem; flex-wrap:wrap; }
+    .pill { font-size:.7rem; padding:.18rem .55rem; border-radius:999px; font-weight:700; letter-spacing:.04em; }
+</style>
+
+<!-- Hero Panel -->
+<div class="hero-panel mb-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+        <h2>Operations Dashboard</h2>
+        <div class="subline">Interpreter scheduling overview · @DateTime.Now.ToString("dddd, MMMM d, yyyy")</div>
+        <div class="hero-stats">
+            <div class="item">
+                <div class="num">@Model.TotalAppointments</div>
+                <div class="lbl">Total Appts</div>
+            </div>
+            <div class="item">
+                <div class="num">@Model.UpcomingAppointments.Count()</div>
+                <div class="lbl">Upcoming</div>
+            </div>
+            <div class="item">
+                <div class="num">@Model.ActiveInterpreters<span style="font-size:1rem;opacity:.6;">/@Model.TotalInterpreters</span></div>
+                <div class="lbl">Active Interpreters</div>
+            </div>
+            <div class="item">
+                <div class="num">@Model.TotalLanguages</div>
+                <div class="lbl">Languages</div>
+            </div>
+        </div>
+    </div>
+    <a asp-controller="Appointments" asp-action="Create" class="btn btn-light fw-semibold">+ New Appointment</a>
+</div>
+
+<!-- Status Pills (mini stats) -->
+<div class="row g-2 mb-4">
+    <div class="col-6 col-md"><div class="stat-mini"><div class="num text-warning">@Model.PendingAppointments</div><div class="lbl">Pending</div></div></div>
+    <div class="col-6 col-md"><div class="stat-mini"><div class="num text-primary">@Model.ConfirmedAppointments</div><div class="lbl">Confirmed</div></div></div>
+    <div class="col-6 col-md"><div class="stat-mini"><div class="num text-success">@Model.CompletedAppointments</div><div class="lbl">Completed</div></div></div>
+    <div class="col-6 col-md"><div class="stat-mini"><div class="num text-danger">@Model.CancelledAppointments</div><div class="lbl">Cancelled</div></div></div>
+</div>
+
+<div class="row g-4">
+    <!-- Upcoming -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold text-uppercase text-muted" style="letter-spacing:.05em;">Upcoming Appointments</h6>
+                <a asp-controller="Appointments" asp-action="Calendar" class="btn btn-sm btn-outline-secondary">View Calendar</a>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.UpcomingAppointments.Any())
+                {
+                    <p class="text-muted p-3 mb-0 small">No upcoming appointments.</p>
+                }
+                else
+                {
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr><th>Title</th><th>Client</th><th>Language</th><th>Start</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.UpcomingAppointments)
+                            {
+                                <tr>
+                                    <td><a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id" class="fw-semibold text-decoration-none">@a.Title</a></td>
+                                    <td class="small text-muted">@a.ClientName</td>
+                                    <td class="small">@(a.Language?.Name ?? "—")</td>
+                                    <td class="small">@a.StartTime.ToLocalTime().ToString("MMM d, h:mm tt")</td>
+                                    <td><span class="badge @Badge(a.Status)">@a.Status</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar: language breakdown + recent -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold text-uppercase text-muted" style="letter-spacing:.05em;">By Language</h6>
+            </div>
+            <div class="card-body">
+                @if (!Model.AppointmentsByLanguage.Any())
+                {
+                    <p class="text-muted small mb-0">No data yet.</p>
+                }
+                else
+                {
+                    @foreach (var (lang, count) in Model.AppointmentsByLanguage.OrderByDescending(x => x.Value))
+                    {
+                        int pct = Model.TotalAppointments > 0 ? count * 100 / Model.TotalAppointments : 0;
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between small">
+                                <span>@lang</span>
+                                <span class="text-muted">@count</span>
+                            </div>
+                            <div class="progress" style="height:6px;"><div class="progress-bar bg-primary" style="width:@pct%"></div></div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white">
+                <h6 class="mb-0 fw-bold text-uppercase text-muted" style="letter-spacing:.05em;">Recent Activity</h6>
+            </div>
+            <div class="card-body p-0">
+                @if (!Model.RecentAppointments.Any())
+                {
+                    <p class="text-muted p-3 mb-0 small">No recent activity.</p>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var a in Model.RecentAppointments)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center py-2">
+                                <div>
+                                    <a asp-controller="Appointments" asp-action="Details" asp-route-id="@a.Id" class="fw-semibold text-decoration-none small">@a.Title</a>
+                                    <div class="small text-muted">@a.CreatedAt.ToLocalTime().ToString("MMM d")</div>
+                                </div>
+                                <span class="badge @Badge(a.Status) small">@a.Status</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

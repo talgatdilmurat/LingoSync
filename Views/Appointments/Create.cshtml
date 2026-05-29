@@ -1,0 +1,176 @@
+@model LingoSync.Models.ViewModels.AppointmentCreateViewModel
+@using LingoSync.Models
+@{
+    ViewData["Title"] = "New Appointment";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">New Appointment</h1>
+    <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Create" method="post" asp-antiforgery="true">
+            <div class="row g-3">
+                <div class="col-md-8">
+                    <label asp-for="Title" class="form-label fw-semibold"></label>
+                    <input asp-for="Title" class="form-control" />
+                    <span asp-validation-for="Title" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Type" class="form-label fw-semibold"></label>
+                    <select asp-for="Type" class="form-select">
+                        @foreach (AppointmentType t in Enum.GetValues(typeof(AppointmentType)))
+                        {
+                            <option value="@t">@t</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="StartTime" class="form-label fw-semibold"></label>
+                    <input asp-for="StartTime" class="form-control" type="datetime-local" id="startTime" />
+                    <span asp-validation-for="StartTime" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="EndTime" class="form-label fw-semibold"></label>
+                    <input asp-for="EndTime" class="form-control" type="datetime-local" id="endTime" />
+                    <span asp-validation-for="EndTime" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="LanguageId" class="form-label fw-semibold">Language</label>
+                    <select asp-for="LanguageId" asp-items="Model.Languages" class="form-select" id="languageSelect">
+                        <option value="">-- Select Language --</option>
+                    </select>
+                    <span asp-validation-for="LanguageId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="InterpreterId" class="form-label fw-semibold">Interpreter</label>
+                    <select asp-for="InterpreterId" class="form-select" id="interpreterSelect">
+                        <option value="">-- Select language &amp; times first --</option>
+                    </select>
+                    <div id="conflictWarning" class="alert alert-warning small mt-2 mb-0 py-2" style="display:none;"></div>
+                    <div id="interpreterLegend" class="small text-muted mt-1" style="display:none;">
+                        <span class="badge bg-success">●</span> Available
+                        <span class="badge bg-danger ms-2">●</span> Double-booked
+                        <span class="badge bg-info text-dark ms-2">★</span> Primary language
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="ClientName" class="form-label fw-semibold"></label>
+                    <input asp-for="ClientName" class="form-control" />
+                    <span asp-validation-for="ClientName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ClientPhone" class="form-label fw-semibold"></label>
+                    <input asp-for="ClientPhone" class="form-control" type="tel" />
+                </div>
+                <div class="col-md-3">
+                    <label asp-for="ClientEmail" class="form-label fw-semibold"></label>
+                    <input asp-for="ClientEmail" class="form-control" type="email" />
+                </div>
+                <div class="col-md-8">
+                    <label asp-for="Location" class="form-label fw-semibold"></label>
+                    <input asp-for="Location" class="form-control" />
+                    <span asp-validation-for="Location" class="text-danger small"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="Status" class="form-label fw-semibold"></label>
+                    <select asp-for="Status" class="form-select">
+                        @foreach (AppointmentStatus s in Enum.GetValues(typeof(AppointmentStatus)))
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input asp-for="IsRemote" class="form-check-input" id="isRemote" />
+                        <label asp-for="IsRemote" class="form-check-label">Remote / Online Appointment</label>
+                    </div>
+                </div>
+                <div class="col-md-8" id="meetingLinkRow" style="display:none;">
+                    <label asp-for="MeetingLink" class="form-label fw-semibold">Meeting Link</label>
+                    <input asp-for="MeetingLink" class="form-control" placeholder="https://..." />
+                </div>
+                <div class="col-12">
+                    <label asp-for="Description" class="form-label fw-semibold"></label>
+                    <textarea asp-for="Description" class="form-control" rows="3"></textarea>
+                </div>
+                <div class="col-12 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Create Appointment</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        // Show/hide meeting link
+        const isRemote = document.getElementById('isRemote');
+        const meetingRow = document.getElementById('meetingLinkRow');
+        isRemote.addEventListener('change', () => {
+            meetingRow.style.display = isRemote.checked ? '' : 'none';
+        });
+        if (isRemote.checked) meetingRow.style.display = '';
+
+        // Load language-matched interpreters; show availability + conflict info inline
+        const sel = document.getElementById('interpreterSelect');
+        const warning = document.getElementById('conflictWarning');
+        const legend = document.getElementById('interpreterLegend');
+
+        function loadInterpreters() {
+            const langId = document.getElementById('languageSelect').value;
+            const start = document.getElementById('startTime').value;
+            const end = document.getElementById('endTime').value;
+            if (!langId || !start || !end) return;
+
+            fetch(`/Appointments/GetAvailableInterpreters?languageId=${encodeURIComponent(langId)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`)
+                .then(r => r.json())
+                .then(data => {
+                    sel.innerHTML = '<option value="">-- Select Interpreter --</option>';
+                    if (data.length === 0) {
+                        sel.innerHTML += '<option disabled>(no interpreters speak this language)</option>';
+                        legend.style.display = 'none';
+                        return;
+                    }
+                    // Sort: available primary > available secondary > busy
+                    data.sort((a, b) => (b.isAvailable - a.isAvailable) || (b.isPrimaryLanguage - a.isPrimaryLanguage));
+                    data.forEach(i => {
+                        const opt = document.createElement('option');
+                        opt.value = i.id;
+                        const mark = i.isAvailable ? '●' : '⚠';
+                        const star = i.isPrimaryLanguage ? '★' : '';
+                        opt.textContent = `${mark} ${star} ${i.name}${i.isAvailable ? '' : ' — busy'}`;
+                        if (!i.isAvailable) opt.dataset.conflict = JSON.stringify(i.conflict);
+                        sel.appendChild(opt);
+                    });
+                    legend.style.display = '';
+                })
+                .catch(() => {
+                    sel.innerHTML = '<option value="">Could not load interpreters</option>';
+                });
+        }
+
+        // When user picks an interpreter, surface conflict details if any
+        sel.addEventListener('change', () => {
+            const opt = sel.options[sel.selectedIndex];
+            if (opt && opt.dataset.conflict) {
+                const c = JSON.parse(opt.dataset.conflict);
+                const s = new Date(c.conflictStart).toLocaleString();
+                const e = new Date(c.conflictEnd).toLocaleString();
+                warning.innerHTML = `<strong>⚠ Scheduling conflict.</strong> This interpreter is already assigned to <em>${c.conflictTitle}</em> from ${s} to ${e}. You can still save, but consider another option.`;
+                warning.style.display = '';
+            } else {
+                warning.style.display = 'none';
+            }
+        });
+
+        document.getElementById('languageSelect').addEventListener('change', loadInterpreters);
+        document.getElementById('startTime').addEventListener('change', loadInterpreters);
+        document.getElementById('endTime').addEventListener('change', loadInterpreters);
+    </script>
+}

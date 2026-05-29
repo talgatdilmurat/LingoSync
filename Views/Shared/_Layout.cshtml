@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - LingoSync</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/LingoSync.styles.css" asp-append-version="true" />
+    <style>
+        :root { --ink:#0d2440; --cream:#f8f5ed; --brass:#b08949; }
+        .brand-mark { display:inline-flex; align-items:center; gap:12px; text-decoration:none; }
+        .brand-mark .monogram {
+            width:40px; height:40px; display:inline-flex; align-items:center; justify-content:center;
+            background:var(--cream); color:var(--ink);
+            border:2px solid var(--ink); border-radius:8px;
+            font:900 1.35rem/1 Georgia,'Times New Roman',serif;
+            letter-spacing:-1px; position:relative; flex-shrink:0;
+        }
+        .brand-mark .monogram::after {
+            content:''; position:absolute; top:-3px; right:-3px;
+            width:9px; height:9px; background:var(--brass);
+            border-radius:50%; border:1.5px solid #fff;
+        }
+        .brand-mark .brand-name { color:var(--ink); font-weight:800; font-size:1.2rem; letter-spacing:-.3px; }
+        .brand-mark .brand-sub  { color:#6b7280; font-weight:600; font-size:.75rem; letter-spacing:.04em; text-transform:uppercase; display:block; margin-top:-2px; }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="brand-mark" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="monogram">L</span>
+                    <span>
+                        <span class="brand-name">LingoSync</span>
+                        <span class="brand-sub">Interpreter Scheduling</span>
+                    </span>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1 ms-3">
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Home" asp-action="Index">Dashboard</a></li>
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Appointments" asp-action="Index">Appointments</a></li>
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Interpreters" asp-action="Index">Interpreters</a></li>
+                        <li class="nav-item"><a class="nav-link text-dark" asp-controller="Languages" asp-action="Index">Languages</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2026 LingoSync · <a asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

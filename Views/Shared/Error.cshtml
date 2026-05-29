@@ -1,0 +1,25 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Something went wrong";
+}
+
+<div class="text-center py-5" style="max-width:560px;margin:0 auto;">
+    <div style="font-size:4rem; line-height:1;">⚠</div>
+    <h1 class="h3 fw-bold mt-3 mb-2" style="color:#0d2440;">Something went wrong</h1>
+    <p class="text-muted">
+        An unexpected error occurred while processing your request. The team has been notified.
+        Please try again, or return to the dashboard.
+    </p>
+
+    @if (Model?.ShowRequestId == true)
+    {
+        <p class="small text-muted mt-3">
+            Reference ID: <code>@Model.RequestId</code>
+        </p>
+    }
+
+    <div class="d-flex gap-2 justify-content-center mt-4">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">← Back to Dashboard</a>
+        <a href="javascript:history.back()" class="btn btn-outline-secondary">Go Back</a>
+    </div>
+</div>

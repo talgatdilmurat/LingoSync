@@ -1,0 +1,248 @@
+@model LingoSync.Models.Interpreter
+@using LingoSync.Models
+@{
+    ViewData["Title"] = Model.FullName;
+
+    // 8-week load history: bucket appointments by Mon-start week
+    var today = DateTime.UtcNow.Date;
+    int diff = (7 + (today.DayOfWeek - DayOfWeek.Monday)) % 7;
+    var thisWeekStart = today.AddDays(-diff);
+    var weekStarts = Enumerable.Range(0, 8).Select(i => thisWeekStart.AddDays(-7 * (7 - i))).ToList();
+    var bucketHours = weekStarts.Select(ws =>
+    {
+        var weekEnd = ws.AddDays(7);
+        var hours = Model.Appointments
+            .Where(a => a.Status != AppointmentStatus.Cancelled
+                     && a.StartTime >= ws && a.StartTime < weekEnd)
+            .Sum(a => (a.EndTime - a.StartTime).TotalHours);
+        return Math.Round(hours, 1);
+    }).ToArray();
+    var weekLabels = weekStarts.Select(ws => ws.ToString("MMM d")).ToArray();
+    var hasAnyLoad = bucketHours.Any(h => h > 0);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">@Model.FullName</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Edit</a>
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Delete this interpreter?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-danger">Delete</button>
+        </form>
+        <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
+<div class="row g-4">
+    <!-- Info Card -->
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">Interpreter Info</h5></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-5">Full Name</dt>
+                    <dd class="col-7">@Model.FullName</dd>
+
+                    <dt class="col-5">Email</dt>
+                    <dd class="col-7">@(Model.Email ?? "—")</dd>
+
+                    <dt class="col-5">Phone</dt>
+                    <dd class="col-7">@(Model.Phone ?? "—")</dd>
+
+                    <dt class="col-5">Primary Language</dt>
+                    <dd class="col-7">@(Model.PrimaryLanguage?.Name ?? "—")</dd>
+
+                    <dt class="col-5">Status</dt>
+                    <dd class="col-7">
+                        @{
+                            var sb = Model.Status switch {
+                                InterpreterStatus.Active => "success",
+                                InterpreterStatus.Inactive => "secondary",
+                                InterpreterStatus.OnLeave => "warning",
+                                _ => "secondary"
+                            };
+                        }
+                        <span class="badge bg-@sb">@Model.Status</span>
+                    </dd>
+
+                    <dt class="col-5">Notes</dt>
+                    <dd class="col-7">@(Model.Notes ?? "—")</dd>
+                </dl>
+            </div>
+        </div>
+
+        @if (Model.AdditionalLanguages.Any())
+        {
+            <div class="card shadow-sm mt-3">
+                <div class="card-header"><h5 class="mb-0">Additional Languages</h5></div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var il in Model.AdditionalLanguages)
+                    {
+                        <li class="list-group-item d-flex justify-content-between">
+                            <span>@(il.Language?.Name ?? "—")</span>
+                            <span class="text-muted small">@(il.ProficiencyLevel ?? "")</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+
+    <!-- Tabs: Appointments + Availability -->
+    <div class="col-md-8">
+        @if (hasAnyLoad)
+        {
+            <div class="card shadow-sm border-0 mb-3">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-uppercase text-muted" style="letter-spacing:.05em;">8-Week Load · Hours Booked</h6>
+                    <small class="text-muted">@bucketHours.Sum() hrs total</small>
+                </div>
+                <div class="card-body py-3">
+                    <canvas id="loadChart" height="70"></canvas>
+                </div>
+            </div>
+        }
+
+        <ul class="nav nav-tabs" id="detailTabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-appointments">
+                    Appointments <span class="badge bg-secondary ms-1">@Model.Appointments.Count</span>
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-availability">
+                    Availability <span class="badge bg-secondary ms-1">@Model.AvailabilitySlots.Count</span>
+                </button>
+            </li>
+        </ul>
+        <div class="tab-content border border-top-0 rounded-bottom p-3 bg-white shadow-sm">
+            <!-- Appointments Tab -->
+            <div class="tab-pane fade show active" id="tab-appointments">
+                @if (!Model.Appointments.Any())
+                {
+                    <p class="text-muted mb-0">No appointments assigned.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Title</th>
+                                    <th>Language</th>
+                                    <th>Start</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var appt in Model.Appointments)
+                                {
+                                    <tr>
+                                        <td><a asp-controller="Appointments" asp-action="Details" asp-route-id="@appt.Id">@appt.Title</a></td>
+                                        <td>@(appt.Language?.Name ?? "—")</td>
+                                        <td>@appt.StartTime.ToString("MM/dd/yyyy HH:mm")</td>
+                                        <td>
+                                            @{
+                                                var ab = appt.Status switch {
+                                                    AppointmentStatus.Pending => "warning",
+                                                    AppointmentStatus.Confirmed => "primary",
+                                                    AppointmentStatus.Completed => "success",
+                                                    AppointmentStatus.Cancelled => "danger",
+                                                    AppointmentStatus.InProgress => "info",
+                                                    _ => "secondary"
+                                                };
+                                            }
+                                            <span class="badge bg-@ab">@appt.Status</span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+
+            <!-- Availability Tab -->
+            <div class="tab-pane fade" id="tab-availability">
+                @if (!Model.AvailabilitySlots.Any())
+                {
+                    <p class="text-muted">No availability slots recorded.</p>
+                }
+                else
+                {
+                    <div class="table-responsive mb-3">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Start</th>
+                                    <th>End</th>
+                                    <th>Recurring</th>
+                                    <th>Booked</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var slot in Model.AvailabilitySlots)
+                                {
+                                    <tr>
+                                        <td>@slot.StartTime.ToString("MM/dd/yyyy HH:mm")</td>
+                                        <td>@slot.EndTime.ToString("MM/dd/yyyy HH:mm")</td>
+                                        <td>@(slot.IsRecurring ? (slot.RecurringDay?.ToString() ?? "Yes") : "No")</td>
+                                        <td><span class="badge bg-@(slot.IsBooked ? "danger" : "success")">@(slot.IsBooked ? "Booked" : "Free")</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <h6>Add Availability Slot</h6>
+                <form asp-controller="Interpreters" asp-action="AddAvailability" asp-route-id="@Model.Id" method="post" class="row g-2" asp-antiforgery="true">
+                    <div class="col-md-5">
+                        <label class="form-label">Start</label>
+                        <input type="datetime-local" name="startTime" class="form-control" required />
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label">End</label>
+                        <input type="datetime-local" name="endTime" class="form-control" required />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary w-100">Add</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+@if (hasAnyLoad) {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    const ctx = document.getElementById('loadChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(weekLabels)),
+            datasets: [{
+                label: 'Hours',
+                data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(bucketHours)),
+                backgroundColor: '#1e4070',
+                borderRadius: 4
+            }]
+        },
+        options: {
+            plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.parsed.y + ' hours' } } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+</script>
+}
+}

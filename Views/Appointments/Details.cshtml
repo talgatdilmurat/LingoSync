@@ -1,0 +1,141 @@
+@model LingoSync.Models.Appointment
+@using LingoSync.Models
+@{
+    ViewData["Title"] = Model.Title;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">@Model.Title</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Edit</a>
+        <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Delete this appointment?');">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline-danger">Delete</button>
+        </form>
+        <a asp-action="Index" class="btn btn-secondary">Back to List</a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
+<div class="row g-4">
+    <!-- Appointment Info -->
+    <div class="col-md-5">
+        <div class="card shadow-sm mb-3">
+            <div class="card-header"><h5 class="mb-0">Appointment Details</h5></div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-5">Status</dt>
+                    <dd class="col-7">
+                        @{
+                            var badge = Model.Status switch {
+                                AppointmentStatus.Pending => "warning",
+                                AppointmentStatus.Confirmed => "primary",
+                                AppointmentStatus.Completed => "success",
+                                AppointmentStatus.Cancelled => "danger",
+                                AppointmentStatus.InProgress => "info",
+                                _ => "secondary"
+                            };
+                        }
+                        <span class="badge bg-@badge fs-6">@Model.Status</span>
+                    </dd>
+                    <dt class="col-5">Client</dt>
+                    <dd class="col-7">@Model.ClientName</dd>
+                    <dt class="col-5">Client Phone</dt>
+                    <dd class="col-7">@(Model.ClientPhone ?? "—")</dd>
+                    <dt class="col-5">Client Email</dt>
+                    <dd class="col-7">@(Model.ClientEmail ?? "—")</dd>
+                    <dt class="col-5">Language</dt>
+                    <dd class="col-7">@(Model.Language?.Name ?? "—")</dd>
+                    <dt class="col-5">Interpreter</dt>
+                    <dd class="col-7">@(Model.Interpreter?.FullName ?? "Unassigned")</dd>
+                    <dt class="col-5">Type</dt>
+                    <dd class="col-7">@Model.Type</dd>
+                    <dt class="col-5">Start</dt>
+                    <dd class="col-7">@Model.StartTime.ToString("MM/dd/yyyy HH:mm")</dd>
+                    <dt class="col-5">End</dt>
+                    <dd class="col-7">@Model.EndTime.ToString("MM/dd/yyyy HH:mm")</dd>
+                    <dt class="col-5">Location</dt>
+                    <dd class="col-7">@Model.Location</dd>
+                    <dt class="col-5">Remote</dt>
+                    <dd class="col-7">@(Model.IsRemote ? "Yes" : "No")</dd>
+                    @if (Model.IsRemote && !string.IsNullOrEmpty(Model.MeetingLink))
+                    {
+                        <dt class="col-5">Meeting Link</dt>
+                        <dd class="col-7"><a href="@Model.MeetingLink" target="_blank">Join</a></dd>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.Description))
+                    {
+                        <dt class="col-5">Description</dt>
+                        <dd class="col-7">@Model.Description</dd>
+                    }
+                </dl>
+            </div>
+        </div>
+
+        <!-- Update Status -->
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">Update Status</h5></div>
+            <div class="card-body">
+                <form asp-action="UpdateStatus" asp-route-id="@Model.Id" method="post" asp-antiforgery="true" class="d-flex gap-2">
+                    <select name="status" class="form-select">
+                        @foreach (AppointmentStatus s in Enum.GetValues(typeof(AppointmentStatus)))
+                        {
+                            <option value="@s" selected="@(Model.Status == s)">@s</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-primary">Update</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notes -->
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header"><h5 class="mb-0">Notes</h5></div>
+            <div class="card-body">
+                @if (!Model.Notes.Any())
+                {
+                    <p class="text-muted">No notes yet.</p>
+                }
+                else
+                {
+                    @foreach (var note in Model.Notes.OrderByDescending(n => n.CreatedAt))
+                    {
+                        <div class="border rounded p-2 mb-2 @(note.IsInternal ? "bg-warning-subtle" : "bg-light")">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">@note.CreatedBy — @note.CreatedAt.ToString("MM/dd/yyyy HH:mm")</small>
+                                @if (note.IsInternal)
+                                {
+                                    <span class="badge bg-warning text-dark small">Internal</span>
+                                }
+                            </div>
+                            <p class="mb-0 mt-1">@note.Content</p>
+                        </div>
+                    }
+                }
+
+                <hr />
+                <h6>Add Note</h6>
+                <form asp-action="AddNote" asp-route-id="@Model.Id" method="post" asp-antiforgery="true">
+                    <div class="mb-2">
+                        <textarea name="content" class="form-control" rows="3" placeholder="Note content..." required></textarea>
+                    </div>
+                    <div class="form-check mb-2">
+                        <input type="checkbox" name="isInternal" value="true" class="form-check-input" id="isInternal" />
+                        <label class="form-check-label" for="isInternal">Internal note (admin only)</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Add Note</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

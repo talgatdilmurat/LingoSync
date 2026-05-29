@@ -1,0 +1,23 @@
+@{
+    var code = (int)(ViewBag.StatusCode ?? 404);
+    var (title, msg, emoji) = code switch
+    {
+        404 => ("Page not found", "We couldn't find what you're looking for. The link might be stale or the page was moved.", "🔍"),
+        403 => ("Access denied", "You don't have permission to view this page.", "🔒"),
+        500 => ("Server error", "Something broke on our side. Try refreshing in a moment.", "⚠"),
+        _   => ($"Error {code}", "Something unexpected happened.", "⚠")
+    };
+    ViewData["Title"] = title;
+}
+
+<div class="text-center py-5" style="max-width:560px;margin:0 auto;">
+    <div style="font-size:4rem; line-height:1;">@emoji</div>
+    <div class="text-muted small mt-3" style="letter-spacing:.08em;">ERROR @code</div>
+    <h1 class="h3 fw-bold mt-1 mb-2" style="color:#0d2440;">@title</h1>
+    <p class="text-muted">@msg</p>
+
+    <div class="d-flex gap-2 justify-content-center mt-4">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-primary">← Dashboard</a>
+        <a asp-controller="Appointments" asp-action="Index" class="btn btn-outline-secondary">All Appointments</a>
+    </div>
+</div>

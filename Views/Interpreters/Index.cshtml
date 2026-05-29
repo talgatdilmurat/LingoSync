@@ -1,0 +1,108 @@
+@model IEnumerable<LingoSync.Models.Interpreter>
+@using LingoSync.Models
+@{
+    ViewData["Title"] = "Interpreters";
+    var search = ViewBag.Search as string;
+    var langFilter = ViewBag.LanguageFilter as int?;
+    var statusFilter = ViewBag.StatusFilter as InterpreterStatus?;
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Interpreters</h1>
+    <a asp-action="Create" class="btn btn-primary">+ Add Interpreter</a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show">@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+}
+
+<!-- Search / Filter -->
+<form method="get" asp-action="Index" class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Search</label>
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Name, email..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Language</label>
+                <select name="languageFilter" class="form-select">
+                    <option value="">All Languages</option>
+                    @Html.DropDownList("languageFilter", ViewBag.Languages as Microsoft.AspNetCore.Mvc.Rendering.SelectList, "All Languages", new { @class = "form-select" })
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Status</label>
+                <select name="statusFilter" class="form-select">
+                    <option value="">All Statuses</option>
+                    @foreach (InterpreterStatus s in Enum.GetValues(typeof(InterpreterStatus)))
+                    {
+                        <option value="@s" selected="@(statusFilter == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">Filter</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Primary Language</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="6" class="text-center text-muted py-4">No interpreters found.</td></tr>
+                    }
+                    @foreach (var interp in Model)
+                    {
+                        <tr>
+                            <td>@interp.FullName</td>
+                            <td>@(interp.Email ?? "—")</td>
+                            <td>@(interp.Phone ?? "—")</td>
+                            <td>@(interp.PrimaryLanguage?.Name ?? "—")</td>
+                            <td>
+                                @{
+                                    var statusBadge = interp.Status switch {
+                                        InterpreterStatus.Active => "success",
+                                        InterpreterStatus.Inactive => "secondary",
+                                        InterpreterStatus.OnLeave => "warning",
+                                        _ => "secondary"
+                                    };
+                                }
+                                <span class="badge bg-@statusBadge">@interp.Status</span>
+                            </td>
+                            <td>
+                                <a asp-action="Details" asp-route-id="@interp.Id" class="btn btn-sm btn-outline-primary">Details</a>
+                                <a asp-action="Edit" asp-route-id="@interp.Id" class="btn btn-sm btn-outline-secondary">Edit</a>
+                                <form asp-action="Delete" asp-route-id="@interp.Id" method="post" class="d-inline" onsubmit="return confirm('Delete @interp.FullName?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
