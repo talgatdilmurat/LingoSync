@@ -3,7 +3,7 @@ services:
     name: lingosync
     runtime: docker
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
     healthCheckPath: "/"
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
